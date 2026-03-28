@@ -10,6 +10,8 @@ sync_with_upstream:
     GIT_STRATEGY: fetch
   script:
     - apk add --no-cache git openssh-client
+    - mkdir -p ~/.ssh; echo "$REPO_SSH_KEY_B64" | openssl base64 -d > ~/.ssh/id_ed25519; chmod 600 ~/.ssh/id_ed25519
+    - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
     - git config user.name "github-sync-bot"
     - git config user.email "github-sync-bot@example.com"
     # ensure we have up-to-date origin
@@ -27,8 +29,6 @@ sync_with_upstream:
     # merge updated main into custom branch and push (uses merge; could be using rebase)
     - git fetch origin itentis-main || true
     - git checkout -B itentis-main origin/itentis-main
-    - mkdir -p ~/.ssh; echo "$REPO_SSH_KEY_B64" | openssl base64 -d > ~/.ssh/id_ed25519; chmod 600 ~/.ssh/id_ed25519
-    - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
     - git merge --no-ff --no-edit main || { echo "Merge conflicts; create backup branch and abort"; git branch backup-sync-$(date +%s); exit 1; }
     - git push origin itentis-main
   only:
