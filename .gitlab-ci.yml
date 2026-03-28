@@ -1,0 +1,36 @@
+stages:
+  - sync
+
+sync_with_upstream:
+  stage: sync
+  image: docker:stable
+  services:
+    - docker:dind
+  variables:
+    GIT_STRATEGY: fetch
+  script:
+    - apk add --no-cache git openssh-client
+    - git config user.name "github-sync-bot"
+    - git config user.email "github-sync-bot@example.com"
+    # ensure we have up-to-date origin
+    - git remote set-url origin "$CI_REPOSITORY_URL"
+    - git fetch origin --prune
+    # add upstream (HTTPS using token) and fetch
+    - git remote remove upstream || true
+    - git remote add upstream "https://${ORIGINAL_REPO:-github.com/XTLS/Xray-core.git}"
+    - git fetch upstream --prune
+    # update origin main to match upstream/main
+    - git checkout -B main origin/main
+    - git merge --no-edit --ff-only upstream/main || { echo "Fast-forward failed, aborting"; exit 1; }
+    - git push origin main
+    # merge updated main into custom branch and push (uses merge; could be using rebase)
+    - git fetch origin itentis-main || true
+    - git checkout -B itentis-main origin/itentis-main
+    - git merge --no-ff --no-edit main || { echo "Merge conflicts; create backup branch and abort"; git branch backup-sync-$(date +%s); exit 1; }
+    - mkdir -p ~/.ssh; echo "$REPO_SSH_KEY_B64" | openssl base64 -d > ~/.ssh/id_ed25519; chmod 600 ~/.ssh/id_ed25519
+    - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
+    - git push origin itentis-main
+  only:
+    - schedules
+  allow_failure: false
+
