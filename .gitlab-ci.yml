@@ -9,7 +9,7 @@ sync_with_upstream:
   variables:
     GIT_STRATEGY: fetch
   script:
-    - apk add --no-cache git openssh-client
+    - apk add --no-cache git openssh-client openssl
     - mkdir -p ~/.ssh; echo "$REPO_SSH_KEY_B64" | openssl base64 -d > ~/.ssh/id_ed25519; chmod 600 ~/.ssh/id_ed25519
     - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
     - git config user.name "github-sync-bot"
