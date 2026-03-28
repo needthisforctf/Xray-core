@@ -13,7 +13,8 @@ sync_with_upstream:
     - git config user.name "github-sync-bot"
     - git config user.email "github-sync-bot@example.com"
     # ensure we have up-to-date origin
-    - git remote set-url origin "$CI_REPOSITORY_URL"
+    #- git remote set-url origin "$CI_REPOSITORY_URL"
+    - git remote set-url origin "git@gitlab.com:${CI_PROJECT_PATH}.git"
     - git fetch origin --prune
     # add upstream (HTTPS using token) and fetch
     - git remote remove upstream || true
