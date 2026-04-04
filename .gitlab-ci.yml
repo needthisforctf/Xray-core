@@ -24,7 +24,7 @@ sync_with_upstream:
     - git fetch upstream --prune
     # update origin main to match upstream/main
     - git checkout -B main origin/main
-    - git merge --no-edit --ff-only upstream/main || { echo "Fast-forward failed, aborting"; exit 1; }
+    - git merge --no-edit upstream/main || { git checkout --ours .gitlab-ci.yml 2>/dev/null || true && git add . && git commit --no-edit}
     - git push origin main
     # merge updated main into custom branch and push (uses merge; could be using rebase)
     - git fetch origin itentis-main || true
