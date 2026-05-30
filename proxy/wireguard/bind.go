@@ -6,7 +6,6 @@ import (
 	"net/netip"
 	"runtime"
 	"strconv"
-	"sync"
 
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
@@ -24,8 +23,6 @@ type netReadInfo struct {
 }
 
 // reduce duplicated code
-const bindReadQueueSize = 8192
-
 type netBind struct {
 	dns       dns.Client
 	dnsOption dns.IPOption
@@ -33,13 +30,6 @@ type netBind struct {
 	workers   int
 	readQueue chan *netReadInfo
 	closedCh  chan struct{}
-	mu        sync.Mutex
-}
-
-func (bind *netBind) ensureReadQueue() {
-	if bind.readQueue == nil {
-		bind.readQueue = make(chan *netReadInfo, bindReadQueueSize)
-	}
 }
 
 // SetMark implements conn.Bind
@@ -87,13 +77,7 @@ func (bind *netBind) BatchSize() int {
 
 // Open implements conn.Bind
 func (bind *netBind) Open(uport uint16) ([]conn.ReceiveFunc, uint16, error) {
-	bind.mu.Lock()
-	bind.ensureReadQueue()
-	if bind.closedCh == nil {
-		bind.closedCh = make(chan struct{})
-	}
-	closedCh := bind.closedCh
-	bind.mu.Unlock()
+	bind.closedCh = make(chan struct{})
 	errors.LogDebug(context.Background(), "bind opened")
 
 	fun := func(bufs [][]byte, sizes []int, eps []conn.Endpoint) (n int, err error) {
@@ -102,7 +86,7 @@ func (bind *netBind) Open(uport uint16) ([]conn.ReceiveFunc, uint16, error) {
 			sizes[0], eps[0] = copy(bufs[0], r.buff.Bytes()), r.endpoint
 			r.buff.Release()
 			return 1, nil
-		case <-closedCh:
+		case <-bind.closedCh:
 			errors.LogDebug(context.Background(), "recv func closed")
 			return 0, gonet.ErrClosed
 		}
@@ -124,12 +108,9 @@ func (bind *netBind) Open(uport uint16) ([]conn.ReceiveFunc, uint16, error) {
 
 // Close implements conn.Bind
 func (bind *netBind) Close() error {
-	bind.mu.Lock()
-	defer bind.mu.Unlock()
 	errors.LogDebug(context.Background(), "bind closed")
 	if bind.closedCh != nil {
 		close(bind.closedCh)
-		bind.closedCh = nil
 	}
 	return nil
 }
@@ -153,7 +134,6 @@ func (bind *netBindClient) connectTo(endpoint *netEndpoint) error {
 		for {
 			buff := buf.NewWithSize(device.MaxMessageSize)
 			n, err := buff.ReadFrom(c)
-
 			if err != nil {
 				buff.Release()
 				endpoint.conn = nil
@@ -213,59 +193,24 @@ func (bind *netBindClient) Send(buff [][]byte, endpoint conn.Endpoint) error {
 
 type netBindServer struct {
 	netBind
-	sendConns sync.Map // client UDP addr string -> reply conn
-}
-
-func (bind *netBindServer) trackConn(addr string, c gonet.Conn) {
-	if c != nil {
-		bind.sendConns.Store(addr, c)
-	}
-}
-
-func (bind *netBindServer) untrackConn(addr string) {
-	bind.sendConns.Delete(addr)
-}
-
-func (bind *netBindServer) lookupConn(addr string) gonet.Conn {
-	if v, ok := bind.sendConns.Load(addr); ok {
-		return v.(gonet.Conn)
-	}
-	return nil
 }
 
 func (bind *netBindServer) Send(buff [][]byte, endpoint conn.Endpoint) error {
+	var err error
+
 	nend, ok := endpoint.(*netEndpoint)
 	if !ok {
 		return conn.ErrWrongEndpointType
 	}
 
-	addr := nend.dst.NetAddr()
-	// wireguard-go keeps a copy of the endpoint; nend.conn may point at a closed
-	// udpWorker session while the tracked conn was refreshed by a new Process().
-	replyConn := bind.lookupConn(addr)
-	if replyConn == nil {
-		replyConn = nend.conn
-	}
-	if replyConn == nil {
-		errors.LogInfo(context.Background(), "wireguard send: no conn for ", addr)
+	if nend.conn == nil {
+		errors.LogDebug(context.Background(), nend.dst.NetAddr(), " send on closed peer")
 		return errors.New("peer closed")
 	}
 
-	var err error
 	for _, buff := range buff {
-		n, writeErr := replyConn.Write(buff)
-		if writeErr != nil {
-			if alt := bind.lookupConn(addr); alt != nil && alt != replyConn {
-				replyConn = alt
-				n, writeErr = replyConn.Write(buff)
-			}
-		}
-		if writeErr != nil {
-			errors.LogInfo(context.Background(), "wireguard send failed to ", addr, ": ", writeErr)
-			return writeErr
-		}
-		if n != len(buff) {
-			errors.LogInfo(context.Background(), "wireguard short write to ", addr, ": ", n, " vs ", len(buff))
+		if _, err = nend.conn.Write(buff); err != nil {
+			return err
 		}
 	}
 

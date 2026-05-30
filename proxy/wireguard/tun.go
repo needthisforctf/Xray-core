@@ -37,7 +37,6 @@ type promiscuousModeHandler func(dest net.Destination, conn net.Conn)
 
 type Tunnel interface {
 	BuildDevice(ipc string, bind conn.Bind) error
-	IpcSet(ipc string) error
 	DialContextTCPAddrPort(ctx context.Context, addr netip.AddrPort) (net.Conn, error)
 	DialUDPAddrPort(laddr, raddr netip.AddrPort) (net.Conn, error)
 	Close() error
@@ -80,15 +79,6 @@ func (t *tunnel) BuildDevice(ipc string, bind conn.Bind) (err error) {
 		return err
 	}
 	return nil
-}
-
-func (t *tunnel) IpcSet(ipc string) error {
-	t.rw.Lock()
-	defer t.rw.Unlock()
-	if t.device == nil {
-		return errors.New("device not initialized")
-	}
-	return t.device.IpcSet(ipc)
 }
 
 func (t *tunnel) Close() (err error) {
@@ -176,14 +166,13 @@ func createGVisorTun(localAddresses []netip.Addr, mtu int, handler promiscuousMo
 				}
 
 				options := ep.SocketOptions()
-				options.SetKeepAlive(true)
+				options.SetKeepAlive(false)
 				options.SetReuseAddress(true)
 				options.SetReusePort(true)
 
-				tcpConn := gonet.NewTCPConn(&wq, ep)
-				dest := net.TCPDestination(net.IPAddress(id.LocalAddress.AsSlice()), net.Port(id.LocalPort))
-				// handler blocks until relay completes; it closes tcpConn (and ep).
-				handler(dest, tcpConn)
+				handler(net.TCPDestination(net.IPAddress(id.LocalAddress.AsSlice()), net.Port(id.LocalPort)), gonet.NewTCPConn(&wq, ep))
+
+				ep.Close()
 				r.Complete(false)
 			}(r)
 		})
