@@ -91,3 +91,21 @@ func createIPCRequest(conf *DeviceConfig) string {
 
 	return request.String()[:request.Len()]
 }
+
+// buildPeerIPC returns an IPC string that adds or updates a single peer.
+func buildPeerIPC(a *MemoryAccount) string {
+	var b strings.Builder
+	b.WriteString("public_key=" + a.PublicKey + "\n")
+	if a.PreSharedKey != "" {
+		b.WriteString("preshared_key=" + a.PreSharedKey + "\n")
+	}
+	for _, ip := range a.AllowedIPs {
+		b.WriteString("allowed_ip=" + ip + "\n")
+	}
+	return b.String()
+}
+
+// buildRemovePeerIPC returns an IPC string that removes a peer by public key.
+func buildRemovePeerIPC(publicKey string) string {
+	return "public_key=" + publicKey + "\nremove=true\n"
+}
