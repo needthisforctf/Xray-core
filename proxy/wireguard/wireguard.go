@@ -2,10 +2,6 @@ package wireguard
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"net/netip"
-	"strings"
 
 	"github.com/xtls/xray-core/common"
 )
@@ -14,12 +10,13 @@ func init() {
 	common.Must(common.RegisterConfig((*DeviceConfig)(nil), func(ctx context.Context, config interface{}) (interface{}, error) {
 		deviceConfig := config.(*DeviceConfig)
 		if deviceConfig.IsClient {
-			return New(ctx, deviceConfig)
+			return NewClient(ctx, deviceConfig)
 		} else {
 			return NewServer(ctx, deviceConfig)
 		}
 	}))
 }
+<<<<<<< HEAD
 
 // convert endpoint string to netip.Addr
 func parseEndpoints(conf *DeviceConfig) ([]netip.Addr, bool, bool, error) {
@@ -109,3 +106,5 @@ func buildPeerIPC(a *MemoryAccount) string {
 func buildRemovePeerIPC(publicKey string) string {
 	return "public_key=" + publicKey + "\nremove=true\n"
 }
+=======
+>>>>>>> upstream/main

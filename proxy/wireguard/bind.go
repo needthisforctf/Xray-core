@@ -2,22 +2,23 @@ package wireguard
 
 import (
 	"context"
-	gonet "net"
+	goerrors "errors"
+	"io"
+	"net"
 	"net/netip"
-	"runtime"
 	"strconv"
 	"sync"
+<<<<<<< HEAD
+=======
+	"syscall"
+>>>>>>> upstream/main
 
-	"golang.zx2c4.com/wireguard/conn"
-	"golang.zx2c4.com/wireguard/device"
-
-	"github.com/xtls/xray-core/common/buf"
+	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/common/errors"
-	"github.com/xtls/xray-core/common/net"
-	"github.com/xtls/xray-core/features/dns"
-	"github.com/xtls/xray-core/transport/internet"
+	"golang.zx2c4.com/wireguard/conn"
 )
 
+<<<<<<< HEAD
 type netReadInfo struct {
 	buff     *buf.Buffer
 	endpoint conn.Endpoint
@@ -79,12 +80,20 @@ func (n *netBind) ParseEndpoint(s string) (conn.Endpoint, error) {
 		dst: dst,
 	}, nil
 }
+=======
+type bind struct {
+	resolveFunc func(host string) (net.IP, error)
+	listenFunc  func() (net.PacketConn, error)
+	downFunc    func() error
+	reserved    []byte
+>>>>>>> upstream/main
 
-// BatchSize implements conn.Bind
-func (bind *netBind) BatchSize() int {
-	return 1
+	net.PacketConn
+	closeCh chan struct{}
+	mu      sync.Mutex
 }
 
+<<<<<<< HEAD
 // Open implements conn.Bind
 func (bind *netBind) Open(uport uint16) ([]conn.ReceiveFunc, uint16, error) {
 	bind.mu.Lock()
@@ -117,11 +126,59 @@ func (bind *netBind) Open(uport uint16) ([]conn.ReceiveFunc, uint16, error) {
 	arr := make([]conn.ReceiveFunc, workers)
 	for i := 0; i < workers; i++ {
 		arr[i] = fun
+=======
+func (b *bind) Open(port uint16) (fns []conn.ReceiveFunc, actualPort uint16, err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if b.PacketConn != nil {
+		return nil, 0, conn.ErrBindAlreadyOpen
+>>>>>>> upstream/main
 	}
 
-	return arr, uint16(uport), nil
+	c, err := b.listenFunc()
+	if err != nil {
+		return nil, 0, err
+	}
+	b.PacketConn = c
+	ch := make(chan struct{})
+	b.closeCh = ch
+
+	return []conn.ReceiveFunc{
+		func(bufs [][]byte, sizes []int, eps []conn.Endpoint) (n int, err error) {
+			for {
+				n, addr, err := c.ReadFrom(bufs[0])
+				if err != nil {
+					if goerrors.Is(err, io.EOF) || goerrors.Is(err, io.ErrClosedPipe) || goerrors.Is(err, net.ErrClosed) {
+						select {
+						case <-ch:
+						default:
+							errors.LogErrorInner(context.Background(), err, "unexpected closed")
+							if b.downFunc != nil {
+								go func() {
+									common.Must(b.downFunc())
+								}()
+							}
+						}
+						return 0, net.ErrClosed
+					}
+					errors.LogErrorInner(context.Background(), err, "bind recv err")
+					continue
+				}
+				if n > 3 {
+					bufs[0][1] = 0
+					bufs[0][2] = 0
+					bufs[0][3] = 0
+				}
+				sizes[0] = n
+				eps[0] = &conn.StdNetEndpoint{AddrPort: addr.(*net.UDPAddr).AddrPort()}
+				return 1, nil
+			}
+		},
+	}, uint16(c.LocalAddr().(*net.UDPAddr).Port), nil
 }
 
+<<<<<<< HEAD
 // Close implements conn.Bind
 func (bind *netBind) Close() error {
 	bind.mu.Lock()
@@ -130,10 +187,20 @@ func (bind *netBind) Close() error {
 	if bind.closedCh != nil {
 		close(bind.closedCh)
 		bind.closedCh = nil
+=======
+func (b *bind) Close() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.PacketConn != nil {
+		close(b.closeCh)
+		_ = b.PacketConn.Close()
+		b.PacketConn = nil
+>>>>>>> upstream/main
 	}
 	return nil
 }
 
+<<<<<<< HEAD
 type netBindClient struct {
 	netBind
 
@@ -182,32 +249,47 @@ func (bind *netBindClient) connectTo(endpoint *netEndpoint) error {
 		}
 	}()
 
+=======
+func (b *bind) SetMark(mark uint32) error {
+>>>>>>> upstream/main
 	return nil
 }
 
-func (bind *netBindClient) Send(buff [][]byte, endpoint conn.Endpoint) error {
-	var err error
+func (b *bind) Send(bufs [][]byte, ep conn.Endpoint) (err error) {
+	b.mu.Lock()
+	c := b.PacketConn
+	b.mu.Unlock()
 
-	nend, ok := endpoint.(*netEndpoint)
-	if !ok {
-		return conn.ErrWrongEndpointType
+	if c == nil {
+		return syscall.EAFNOSUPPORT
 	}
 
-	if nend.conn == nil {
-		err = bind.connectTo(nend)
+	for i := range bufs {
+		if len(bufs[i]) > 3 && len(b.reserved) == 3 {
+			bufs[i][1] = b.reserved[0]
+			bufs[i][2] = b.reserved[1]
+			bufs[i][3] = b.reserved[2]
+		}
+		_, err = c.WriteTo(bufs[i], net.UDPAddrFromAddrPort(ep.(*conn.StdNetEndpoint).AddrPort))
 		if err != nil {
-			return err
+			errors.LogErrorInner(context.Background(), err, "bind send err")
+			break
 		}
 	}
+	return err
+}
 
-	for _, buff := range buff {
-		if len(buff) > 3 && len(bind.reserved) == 3 {
-			copy(buff[1:], bind.reserved)
+func (b *bind) ParseEndpoint(s string) (conn.Endpoint, error) {
+	if b.resolveFunc == nil {
+		e, err := netip.ParseAddrPort(s)
+		if err != nil {
+			return nil, err
 		}
-		if _, err = nend.conn.Write(buff); err != nil {
-			return err
-		}
+		return &conn.StdNetEndpoint{
+			AddrPort: e,
+		}, nil
 	}
+<<<<<<< HEAD
 	return nil
 }
 
@@ -267,55 +349,29 @@ func (bind *netBindServer) Send(buff [][]byte, endpoint conn.Endpoint) error {
 		if n != len(buff) {
 			errors.LogInfo(context.Background(), "wireguard short write to ", addr, ": ", n, " vs ", len(buff))
 		}
+=======
+	host, sport, err := net.SplitHostPort(s)
+	if err != nil {
+		return nil, err
 	}
-
-	return err
-}
-
-type netEndpoint struct {
-	dst  net.Destination
-	conn net.Conn
-}
-
-func (netEndpoint) ClearSrc() {}
-
-func (e netEndpoint) DstIP() netip.Addr {
-	return netip.Addr{}
-}
-
-func (e netEndpoint) SrcIP() netip.Addr {
-	return netip.Addr{}
-}
-
-func (e netEndpoint) DstToBytes() []byte {
-	var dat []byte
-	if e.dst.Address.Family().IsIPv4() {
-		dat = e.dst.Address.IP().To4()[:]
-	} else {
-		dat = e.dst.Address.IP().To16()[:]
+	port, err := strconv.Atoi(sport)
+	if err != nil {
+		return nil, err
 	}
-	dat = append(dat, byte(e.dst.Port), byte(e.dst.Port>>8))
-	return dat
-}
-
-func (e netEndpoint) DstToString() string {
-	return e.dst.NetAddr()
-}
-
-func (e netEndpoint) SrcToString() string {
-	return ""
-}
-
-func toNetIpAddr(addr net.Address) netip.Addr {
-	if addr.Family().IsIPv4() {
-		ip := addr.IP()
-		return netip.AddrFrom4([4]byte{ip[0], ip[1], ip[2], ip[3]})
-	} else {
-		ip := addr.IP()
-		arr := [16]byte{}
-		for i := 0; i < 16; i++ {
-			arr[i] = ip[i]
-		}
-		return netip.AddrFrom16(arr)
+	if port < 0 || port > 65535 {
+		return nil, errors.New("invalid port " + sport)
+>>>>>>> upstream/main
 	}
+	ip, err := b.resolveFunc(host)
+	if err != nil {
+		return nil, err
+	}
+	addr, _ := netip.AddrFromSlice(ip)
+	return &conn.StdNetEndpoint{
+		AddrPort: netip.AddrPortFrom(addr, uint16(port)),
+	}, nil
+}
+
+func (b *bind) BatchSize() int {
+	return 1
 }
