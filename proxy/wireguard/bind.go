@@ -9,6 +9,10 @@ import (
 	"strconv"
 	"sync"
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+	"syscall"
+>>>>>>> upstream/main
 =======
 	"syscall"
 >>>>>>> upstream/main
@@ -18,6 +22,7 @@ import (
 	"golang.zx2c4.com/wireguard/conn"
 )
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 type netReadInfo struct {
 	buff     *buf.Buffer
@@ -81,11 +86,16 @@ func (n *netBind) ParseEndpoint(s string) (conn.Endpoint, error) {
 	}, nil
 }
 =======
+=======
+>>>>>>> upstream/main
 type bind struct {
 	resolveFunc func(host string) (net.IP, error)
 	listenFunc  func() (net.PacketConn, error)
 	downFunc    func() error
 	reserved    []byte
+<<<<<<< HEAD
+>>>>>>> upstream/main
+=======
 >>>>>>> upstream/main
 
 	net.PacketConn
@@ -93,6 +103,7 @@ type bind struct {
 	mu      sync.Mutex
 }
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 // Open implements conn.Bind
 func (bind *netBind) Open(uport uint16) ([]conn.ReceiveFunc, uint16, error) {
@@ -126,6 +137,14 @@ func (bind *netBind) Open(uport uint16) ([]conn.ReceiveFunc, uint16, error) {
 	arr := make([]conn.ReceiveFunc, workers)
 	for i := 0; i < workers; i++ {
 		arr[i] = fun
+=======
+func (b *bind) Open(port uint16) (fns []conn.ReceiveFunc, actualPort uint16, err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if b.PacketConn != nil {
+		return nil, 0, conn.ErrBindAlreadyOpen
+>>>>>>> upstream/main
 =======
 func (b *bind) Open(port uint16) (fns []conn.ReceiveFunc, actualPort uint16, err error) {
 	b.mu.Lock()
@@ -179,6 +198,7 @@ func (b *bind) Open(port uint16) (fns []conn.ReceiveFunc, actualPort uint16, err
 }
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 // Close implements conn.Bind
 func (bind *netBind) Close() error {
 	bind.mu.Lock()
@@ -188,6 +208,8 @@ func (bind *netBind) Close() error {
 		close(bind.closedCh)
 		bind.closedCh = nil
 =======
+=======
+>>>>>>> upstream/main
 func (b *bind) Close() error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -195,11 +217,15 @@ func (b *bind) Close() error {
 		close(b.closeCh)
 		_ = b.PacketConn.Close()
 		b.PacketConn = nil
+<<<<<<< HEAD
+>>>>>>> upstream/main
+=======
 >>>>>>> upstream/main
 	}
 	return nil
 }
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 type netBindClient struct {
 	netBind
@@ -252,6 +278,9 @@ func (bind *netBindClient) connectTo(endpoint *netEndpoint) error {
 =======
 func (b *bind) SetMark(mark uint32) error {
 >>>>>>> upstream/main
+=======
+func (b *bind) SetMark(mark uint32) error {
+>>>>>>> upstream/main
 	return nil
 }
 
@@ -289,6 +318,7 @@ func (b *bind) ParseEndpoint(s string) (conn.Endpoint, error) {
 			AddrPort: e,
 		}, nil
 	}
+<<<<<<< HEAD
 <<<<<<< HEAD
 	return nil
 }
@@ -366,6 +396,23 @@ func (bind *netBindServer) Send(buff [][]byte, endpoint conn.Endpoint) error {
 	if err != nil {
 		return nil, err
 	}
+=======
+	host, sport, err := net.SplitHostPort(s)
+	if err != nil {
+		return nil, err
+	}
+	port, err := strconv.Atoi(sport)
+	if err != nil {
+		return nil, err
+	}
+	if port < 0 || port > 65535 {
+		return nil, errors.New("invalid port " + sport)
+	}
+	ip, err := b.resolveFunc(host)
+	if err != nil {
+		return nil, err
+	}
+>>>>>>> upstream/main
 	addr, _ := netip.AddrFromSlice(ip)
 	return &conn.StdNetEndpoint{
 		AddrPort: netip.AddrPortFrom(addr, uint16(port)),

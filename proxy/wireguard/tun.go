@@ -25,6 +25,7 @@ import (
 )
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 type tunCreator func(localAddresses []netip.Addr, mtu int, handler promiscuousModeHandler) (Tunnel, error)
 
 type promiscuousModeHandler func(dest net.Destination, conn net.Conn)
@@ -102,6 +103,8 @@ func (t *tunnel) Close() (err error) {
 
 =======
 >>>>>>> upstream/main
+=======
+>>>>>>> upstream/main
 func CalculateInterfaceName(name string) (tunName string) {
 	if runtime.GOOS == "darwin" {
 		tunName = "utun"
@@ -136,6 +139,7 @@ func createForwarder(gstack *stack.Stack, handler func(conn net.Conn, dest net.D
 			var wq waiter.Queue
 			id := r.ID()
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 				options := ep.SocketOptions()
 				options.SetKeepAlive(true)
@@ -172,6 +176,28 @@ func createForwarder(gstack *stack.Stack, handler func(conn net.Conn, dest net.D
 	})
 	gstack.SetTransportProtocolHandler(tcp.ProtocolNumber, tcpForwarder.HandlePacket)
 
+=======
+			ep, err := r.CreateEndpoint(&wq)
+			if err != nil {
+				errors.LogError(context.Background(), err.String())
+				r.Complete(true)
+				return
+			}
+
+			options := ep.SocketOptions()
+			options.SetKeepAlive(false)
+			options.SetReuseAddress(true)
+			options.SetReusePort(true)
+
+			handler(gonet.NewTCPConn(&wq, ep), net.TCPDestination(net.IPAddress(id.LocalAddress.AsSlice()), net.Port(id.LocalPort)))
+
+			ep.Close()
+			r.Complete(false)
+		}(r)
+	})
+	gstack.SetTransportProtocolHandler(tcp.ProtocolNumber, tcpForwarder.HandlePacket)
+
+>>>>>>> upstream/main
 	manager := &udpManager{
 		stack:   gstack,
 		handler: handler,

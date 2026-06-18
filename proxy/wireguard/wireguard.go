@@ -17,6 +17,7 @@ func init() {
 	}))
 }
 <<<<<<< HEAD
+<<<<<<< HEAD
 
 // convert endpoint string to netip.Addr
 func parseEndpoints(conf *DeviceConfig) ([]netip.Addr, bool, bool, error) {
@@ -106,5 +107,7 @@ func buildPeerIPC(a *MemoryAccount) string {
 func buildRemovePeerIPC(publicKey string) string {
 	return "public_key=" + publicKey + "\nremove=true\n"
 }
+=======
+>>>>>>> upstream/main
 =======
 >>>>>>> upstream/main

@@ -38,6 +38,7 @@ func allocateIPv6TableIndex() int {
 }
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 func newDeviceNet(interfaceName string) *deviceNet {
 	dialer := &net.Dialer{}
 	dialer.Control = func(network, address string, c syscall.RawConn) error {
@@ -83,6 +84,10 @@ func (d *deviceNet) DialUDPAddrPort(laddr, raddr netip.AddrPort) (net.Conn, erro
 		},
 	}, nil
 }
+=======
+type kernelTun struct {
+	tun.Device
+>>>>>>> upstream/main
 =======
 type kernelTun struct {
 	tun.Device

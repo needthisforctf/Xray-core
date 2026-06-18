@@ -3,14 +3,20 @@ package wireguard
 import (
 	"context"
 <<<<<<< HEAD
+<<<<<<< HEAD
 	"net/netip"
 	"sync"
 	"sync/atomic"
 =======
+=======
+>>>>>>> upstream/main
 	"fmt"
 	"net/netip"
 	"strings"
 	"sync"
+<<<<<<< HEAD
+>>>>>>> upstream/main
+=======
 >>>>>>> upstream/main
 
 	"github.com/xtls/xray-core/common/buf"
@@ -33,6 +39,7 @@ import (
 )
 
 type Server struct {
+<<<<<<< HEAD
 <<<<<<< HEAD
 	bindServer *netBindServer
 	tun        Tunnel
@@ -60,6 +67,20 @@ type Server struct {
 	downlinkCounter stats.Counter
 >>>>>>> upstream/main
 
+=======
+	conf          *DeviceConfig
+	ctx           context.Context
+	policyManager policy.Manager
+	dispatcher    routing.Dispatcher
+
+	tag             string
+	src             net.Destination
+	sniffingRequest session.SniffingRequest
+	streamSettings  *internet.MemoryStreamConfig
+	uplinkCounter   stats.Counter
+	downlinkCounter stats.Counter
+
+>>>>>>> upstream/main
 	tun   tun.Device
 	stack *stack.Stack
 	dev   *device.Device
@@ -95,6 +116,7 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 	}
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 	server := &Server{
 		bindServer: &netBindServer{
 			netBind: netBind{
@@ -109,6 +131,8 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 		},
 		policyManager: v.GetFeature(policy.ManagerType()).(policy.Manager),
 =======
+=======
+>>>>>>> upstream/main
 	if len(conf.Peers) == 0 {
 		return nil, errors.New("empty peers")
 	}
@@ -116,6 +140,9 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 		if peer.PublicKey == "" {
 			return nil, errors.New("peer without publickey")
 		}
+<<<<<<< HEAD
+>>>>>>> upstream/main
+=======
 >>>>>>> upstream/main
 	}
 
@@ -139,6 +166,7 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 		return nil, err
 	}
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 	server.tun = tun
 
@@ -165,6 +193,8 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 
 	return server, nil
 =======
+=======
+>>>>>>> upstream/main
 	return &Server{
 		conf:          conf,
 		ctx:           core.ToBackgroundDetachedContext(ctx),
@@ -181,6 +211,9 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 		tun:   tun,
 		stack: stack,
 	}, nil
+<<<<<<< HEAD
+>>>>>>> upstream/main
+=======
 >>>>>>> upstream/main
 }
 
@@ -192,6 +225,7 @@ func (*Server) Network() []net.Network {
 // Process implements proxy.Inbound.Process.
 func (s *Server) Process(ctx context.Context, network net.Network, conn stat.Connection, dispatcher routing.Dispatcher) error {
 <<<<<<< HEAD
+<<<<<<< HEAD
 	s.infoMu.Lock()
 	s.info = routingInfo{
 		ctx:        ctx,
@@ -200,6 +234,10 @@ func (s *Server) Process(ctx context.Context, network net.Network, conn stat.Con
 		contentTag: session.ContentFromContext(ctx),
 	}
 	s.infoMu.Unlock()
+=======
+	return nil
+}
+>>>>>>> upstream/main
 =======
 	return nil
 }
@@ -221,6 +259,7 @@ func (s *Server) Close() error {
 }
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 	nep := ep.(*netEndpoint)
 	nep.conn = conn
 	clientAddr := nep.dst.NetAddr()
@@ -235,6 +274,8 @@ func (s *Server) Close() error {
 	for {
 		mb, err := reader.ReadMultiBuffer()
 =======
+=======
+>>>>>>> upstream/main
 // Start implements common.Runnable.Start.
 func (s *Server) Start() error {
 	s.mu.Lock()
@@ -247,6 +288,7 @@ func (s *Server) Start() error {
 	}
 	listenFunc := func() (net.PacketConn, error) {
 		pktConn, err := internet.ListenSystemPacket(context.Background(), &net.UDPAddr{IP: s.src.Address.IP(), Port: int(s.src.Port)}, s.streamSettings.SocketSettings)
+<<<<<<< HEAD
 >>>>>>> upstream/main
 		if err != nil {
 			return nil, err
@@ -281,9 +323,28 @@ func (s *Server) Start() error {
 			if err != nil {
 				pktConn.Close()
 				return nil, errors.New("mask err").Base(err)
+=======
+		if err != nil {
+			return nil, err
+		}
+		if s.streamSettings.UdpmaskManager != nil {
+			newConn, err := s.streamSettings.UdpmaskManager.WrapPacketConnServer(pktConn)
+			if err != nil {
+				pktConn.Close()
+				return nil, errors.New("mask err").Base(err)
 			}
 			pktConn = newConn
 		}
+		if s.uplinkCounter != nil || s.downlinkCounter != nil {
+			pktConn = &PacketCounterConnection{
+				PacketConn:   pktConn,
+				ReadCounter:  s.uplinkCounter,
+				WriteCounter: s.downlinkCounter,
+>>>>>>> upstream/main
+			}
+			pktConn = newConn
+		}
+<<<<<<< HEAD
 		if s.uplinkCounter != nil || s.downlinkCounter != nil {
 			pktConn = &PacketCounterConnection{
 				PacketConn:   pktConn,
@@ -297,6 +358,13 @@ func (s *Server) Start() error {
 	bind := &bind{
 		listenFunc: listenFunc,
 	}
+=======
+		return pktConn, nil
+	}
+	bind := &bind{
+		listenFunc: listenFunc,
+	}
+>>>>>>> upstream/main
 	logger := &device.Logger{
 		Verbosef: func(format string, args ...any) {
 			log.Record(&log.GeneralMessage{
@@ -339,6 +407,7 @@ func (s *Server) Start() error {
 	return nil
 }
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 func (s *Server) forwardConnection(dest net.Destination, conn net.Conn) {
 	s.infoMu.RLock()
@@ -404,6 +473,26 @@ func (s *Server) HandleConnection(conn net.Conn, dest net.Destination) {
 		SniffingRequest: s.sniffingRequest,
 	})
 >>>>>>> upstream/main
+=======
+func (s *Server) HandleConnection(conn net.Conn, dest net.Destination) {
+	defer conn.Close()
+	ctx, cancel := context.WithCancel(s.ctx)
+	defer cancel()
+	ctx = c.ContextWithID(ctx, session.NewID())
+
+	source := net.DestinationFromAddr(conn.RemoteAddr())
+	inbound := session.Inbound{
+		Name:          "wireguard",
+		Tag:           s.tag,
+		CanSpliceCopy: 3,
+		Source:        source,
+	}
+
+	ctx = session.ContextWithInbound(ctx, &inbound)
+	ctx = session.ContextWithContent(ctx, &session.Content{
+		SniffingRequest: s.sniffingRequest,
+	})
+>>>>>>> upstream/main
 	ctx = session.SubContextFromMuxInbound(ctx)
 
 	ctx = log.ContextWithAccessMessage(ctx, &log.AccessMessage{
@@ -414,6 +503,7 @@ func (s *Server) HandleConnection(conn net.Conn, dest net.Destination) {
 	})
 	errors.LogInfo(ctx, "processing from ", source, " to ", dest)
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 	plcy := s.policyManager.ForLevel(0)
 	ctx = policy.ContextWithBufferPolicy(ctx, plcy.Buffer)
@@ -512,6 +602,15 @@ func parseFirstAddr(cidr string) (netip.Addr, error) {
 		return netip.ParseAddr(cidr)
 	}
 	return prefix.Addr(), nil
+=======
+	link := &transport.Link{
+		Reader: &buf.TimeoutWrapperReader{Reader: buf.NewReader(conn)},
+		Writer: buf.NewWriter(conn),
+	}
+	if err := s.dispatcher.DispatchLink(ctx, dest, link); err != nil {
+		errors.LogError(ctx, errors.New("connection closed").Base(err))
+	}
+>>>>>>> upstream/main
 =======
 	link := &transport.Link{
 		Reader: &buf.TimeoutWrapperReader{Reader: buf.NewReader(conn)},
