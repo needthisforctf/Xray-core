@@ -24,87 +24,6 @@ import (
 	"gvisor.dev/gvisor/pkg/waiter"
 )
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-type tunCreator func(localAddresses []netip.Addr, mtu int, handler promiscuousModeHandler) (Tunnel, error)
-
-type promiscuousModeHandler func(dest net.Destination, conn net.Conn)
-
-type Tunnel interface {
-	BuildDevice(ipc string, bind conn.Bind) error
-	IpcSet(ipc string) error
-	DialContextTCPAddrPort(ctx context.Context, addr netip.AddrPort) (net.Conn, error)
-	DialUDPAddrPort(laddr, raddr netip.AddrPort) (net.Conn, error)
-	Close() error
-}
-
-type tunnel struct {
-	tun    tun.Device
-	device *device.Device
-	rw     sync.Mutex
-}
-
-func (t *tunnel) BuildDevice(ipc string, bind conn.Bind) (err error) {
-	t.rw.Lock()
-	defer t.rw.Unlock()
-
-	if t.device != nil {
-		return errors.New("device is already initialized")
-	}
-
-	logger := &device.Logger{
-		Verbosef: func(format string, args ...any) {
-			log.Record(&log.GeneralMessage{
-				Severity: log.Severity_Debug,
-				Content:  fmt.Sprintf(format, args...),
-			})
-		},
-		Errorf: func(format string, args ...any) {
-			log.Record(&log.GeneralMessage{
-				Severity: log.Severity_Error,
-				Content:  fmt.Sprintf(format, args...),
-			})
-		},
-	}
-
-	t.device = device.NewDevice(t.tun, bind, logger)
-	if err = t.device.IpcSet(ipc); err != nil {
-		return err
-	}
-	if err = t.device.Up(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (t *tunnel) IpcSet(ipc string) error {
-	t.rw.Lock()
-	defer t.rw.Unlock()
-	if t.device == nil {
-		return errors.New("device not initialized")
-	}
-	return t.device.IpcSet(ipc)
-}
-
-func (t *tunnel) Close() (err error) {
-	t.rw.Lock()
-	defer t.rw.Unlock()
-
-	if t.device == nil {
-		return nil
-	}
-
-	t.device.Close()
-	t.device = nil
-	err = t.tun.Close()
-	t.tun = nil
-	return nil
-}
-
-=======
->>>>>>> upstream/main
-=======
->>>>>>> upstream/main
 func CalculateInterfaceName(name string) (tunName string) {
 	if runtime.GOOS == "darwin" {
 		tunName = "utun"
@@ -139,44 +58,6 @@ func createForwarder(gstack *stack.Stack, handler func(conn net.Conn, dest net.D
 			var wq waiter.Queue
 			id := r.ID()
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-				options := ep.SocketOptions()
-				options.SetKeepAlive(true)
-				options.SetReuseAddress(true)
-				options.SetReusePort(true)
-
-				tcpConn := gonet.NewTCPConn(&wq, ep)
-				dest := net.TCPDestination(net.IPAddress(id.LocalAddress.AsSlice()), net.Port(id.LocalPort))
-				// handler blocks until relay completes; it closes tcpConn (and ep).
-				handler(dest, tcpConn)
-				r.Complete(false)
-			}(r)
-		})
-		gstack.SetTransportProtocolHandler(tcp.ProtocolNumber, tcpForwarder.HandlePacket)
-=======
-			ep, err := r.CreateEndpoint(&wq)
-			if err != nil {
-				errors.LogError(context.Background(), err.String())
-				r.Complete(true)
-				return
-			}
-
-			options := ep.SocketOptions()
-			options.SetKeepAlive(false)
-			options.SetReuseAddress(true)
-			options.SetReusePort(true)
-
-			handler(gonet.NewTCPConn(&wq, ep), net.TCPDestination(net.IPAddress(id.LocalAddress.AsSlice()), net.Port(id.LocalPort)))
->>>>>>> upstream/main
-
-			ep.Close()
-			r.Complete(false)
-		}(r)
-	})
-	gstack.SetTransportProtocolHandler(tcp.ProtocolNumber, tcpForwarder.HandlePacket)
-
-=======
 			ep, err := r.CreateEndpoint(&wq)
 			if err != nil {
 				errors.LogError(context.Background(), err.String())
@@ -197,7 +78,6 @@ func createForwarder(gstack *stack.Stack, handler func(conn net.Conn, dest net.D
 	})
 	gstack.SetTransportProtocolHandler(tcp.ProtocolNumber, tcpForwarder.HandlePacket)
 
->>>>>>> upstream/main
 	manager := &udpManager{
 		stack:   gstack,
 		handler: handler,

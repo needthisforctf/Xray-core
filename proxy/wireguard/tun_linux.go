@@ -37,61 +37,8 @@ func allocateIPv6TableIndex() int {
 	return currentIndex
 }
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-func newDeviceNet(interfaceName string) *deviceNet {
-	dialer := &net.Dialer{}
-	dialer.Control = func(network, address string, c syscall.RawConn) error {
-		return c.Control(func(fd uintptr) {
-			if err := syscall.BindToDevice(int(fd), interfaceName); err != nil {
-				errors.LogInfoInner(context.Background(), err, "failed to bind to device")
-			}
-		})
-	}
-	lc := &net.ListenConfig{}
-	lc.Control = func(network, address string, c syscall.RawConn) error {
-		return c.Control(func(fd uintptr) {
-			if err := syscall.BindToDevice(int(fd), interfaceName); err != nil {
-				errors.LogInfoInner(context.Background(), err, "failed to bind to device")
-			}
-		})
-	}
-	return &deviceNet{dialer: dialer, lc: lc}
-}
-
-func (d *deviceNet) DialContextTCPAddrPort(ctx context.Context, addr netip.AddrPort) (
-	net.Conn, error,
-) {
-	return d.dialer.DialContext(ctx, "tcp", addr.String())
-}
-
-func (d *deviceNet) DialUDPAddrPort(laddr, raddr netip.AddrPort) (net.Conn, error) {
-	var conn net.PacketConn
-	var err error
-	if raddr.Addr().Is4() {
-		conn, err = d.lc.ListenPacket(context.Background(), "udp4", ":0")
-	} else {
-		conn, err = d.lc.ListenPacket(context.Background(), "udp6", ":0")
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &internet.PacketConnWrapper{
-		PacketConn: conn,
-		Dest: &net.UDPAddr{
-			IP:   raddr.Addr().AsSlice(),
-			Port: int(raddr.Port()),
-		},
-	}, nil
-}
-=======
 type kernelTun struct {
 	tun.Device
->>>>>>> upstream/main
-=======
-type kernelTun struct {
-	tun.Device
->>>>>>> upstream/main
 
 	dialer    *net.Dialer
 	lc        *net.ListenConfig

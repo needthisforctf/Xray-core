@@ -2,27 +2,12 @@ package wireguard
 
 import (
 	"context"
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-	"net/netip"
-	"sync"
-	"sync/atomic"
-=======
-=======
->>>>>>> upstream/main
-=======
 	"encoding/hex"
->>>>>>> upstream/main
 	"fmt"
 	"net/netip"
 	"reflect"
 	"strings"
 	"sync"
-<<<<<<< HEAD
->>>>>>> upstream/main
-=======
->>>>>>> upstream/main
 
 	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/common/buf"
@@ -46,35 +31,6 @@ import (
 )
 
 type Server struct {
-<<<<<<< HEAD
-<<<<<<< HEAD
-	bindServer *netBindServer
-	tun        Tunnel
-
-	peers     sync.Map    // email → *protocol.MemoryUser
-	peersByIP sync.Map    // netip.Addr → *protocol.MemoryUser
-	peerCount atomic.Int64
-
-	infoMu        sync.RWMutex
-	info          routingInfo
-	policyManager policy.Manager
-
-}
-=======
-	conf          *DeviceConfig
-	ctx           context.Context
-	policyManager policy.Manager
-	dispatcher    routing.Dispatcher
-
-	tag             string
-	src             net.Destination
-	sniffingRequest session.SniffingRequest
-	streamSettings  *internet.MemoryStreamConfig
-	uplinkCounter   stats.Counter
-	downlinkCounter stats.Counter
->>>>>>> upstream/main
-
-=======
 	conf          *DeviceConfig
 	ctx           context.Context
 	policyManager policy.Manager
@@ -87,7 +43,6 @@ type Server struct {
 	uplinkCounter   stats.Counter
 	downlinkCounter stats.Counter
 
->>>>>>> upstream/main
 	tun   tun.Device
 	stack *stack.Stack
 	dev   *device.Device
@@ -125,40 +80,6 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 		}
 	}
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-	server := &Server{
-		bindServer: &netBindServer{
-			netBind: netBind{
-				dns: v.GetFeature(dns.ClientType()).(dns.Client),
-				dnsOption: dns.IPOption{
-					IPv4Enable: hasIPv4,
-					IPv6Enable: hasIPv6,
-				},
-				workers:   int(conf.NumWorkers),
-				readQueue: make(chan *netReadInfo, bindReadQueueSize),
-			},
-		},
-		policyManager: v.GetFeature(policy.ManagerType()).(policy.Manager),
-=======
-=======
->>>>>>> upstream/main
-	if len(conf.Peers) == 0 {
-		return nil, errors.New("empty peers")
-	}
-	for _, peer := range conf.Peers {
-		if peer.PublicKey == "" {
-			return nil, errors.New("peer without publickey")
-		}
-<<<<<<< HEAD
->>>>>>> upstream/main
-=======
->>>>>>> upstream/main
-	}
-
-=======
->>>>>>> upstream/main
 	localAddresses := make([]netip.Addr, 0, len(conf.Endpoint))
 	for _, localaddress := range conf.Endpoint {
 		addr, err := netip.ParseAddr(localaddress)
@@ -179,37 +100,6 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 		return nil, err
 	}
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-	server.tun = tun
-
-	for _, p := range conf.Peers {
-		if p.PublicKey == "" {
-			continue
-		}
-		mu := &protocol.MemoryUser{
-			Email: p.PublicKey,
-			Account: &MemoryAccount{
-				PublicKey:    p.PublicKey,
-				PreSharedKey: p.PreSharedKey,
-				AllowedIPs:   p.AllowedIps,
-			},
-		}
-		server.peers.Store(p.PublicKey, mu)
-		server.peerCount.Add(1)
-		for _, cidr := range p.AllowedIps {
-			if addr, err := parseFirstAddr(cidr); err == nil {
-				server.peersByIP.Store(addr, mu)
-			}
-		}
-	}
-
-	return server, nil
-=======
-=======
->>>>>>> upstream/main
-=======
 	pri := common.Must2(ParseKey(conf.SecretKey))
 	var pub [32]byte
 	curve25519.ScalarBaseMult(&pub, pri)
@@ -223,7 +113,6 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 		users.Store(user.Account.(*MemoryAccount).Pub, user)
 	}
 
->>>>>>> upstream/main
 	return &Server{
 		conf:          conf,
 		ctx:           core.ToBackgroundDetachedContext(ctx),
@@ -243,10 +132,6 @@ func NewServer(ctx context.Context, conf *DeviceConfig) (*Server, error) {
 		pub:   pub,
 		users: users,
 	}, nil
-<<<<<<< HEAD
->>>>>>> upstream/main
-=======
->>>>>>> upstream/main
 }
 
 func (s *Server) AddUser(ctx context.Context, user *protocol.MemoryUser) error {
@@ -344,24 +229,8 @@ func (*Server) Network() []net.Network {
 
 // Process implements proxy.Inbound.Process.
 func (s *Server) Process(ctx context.Context, network net.Network, conn stat.Connection, dispatcher routing.Dispatcher) error {
-<<<<<<< HEAD
-<<<<<<< HEAD
-	s.infoMu.Lock()
-	s.info = routingInfo{
-		ctx:        ctx,
-		dispatcher: dispatcher,
-		inboundTag: session.InboundFromContext(ctx),
-		contentTag: session.ContentFromContext(ctx),
-	}
-	s.infoMu.Unlock()
-=======
 	return nil
 }
->>>>>>> upstream/main
-=======
-	return nil
-}
->>>>>>> upstream/main
 
 // Close implements common.Closable.Close.
 func (s *Server) Close() error {
@@ -378,24 +247,6 @@ func (s *Server) Close() error {
 	return nil
 }
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-	nep := ep.(*netEndpoint)
-	nep.conn = conn
-	clientAddr := nep.dst.NetAddr()
-	s.bindServer.trackConn(clientAddr, conn)
-
-	var reader buf.Reader
-	if r, ok := conn.(buf.Reader); ok {
-		reader = r
-	} else {
-		reader = buf.NewPacketReader(conn)
-	}
-	for {
-		mb, err := reader.ReadMultiBuffer()
-=======
-=======
->>>>>>> upstream/main
 // Start implements common.Runnable.Start.
 func (s *Server) Start() error {
 	s.mu.Lock()
@@ -408,42 +259,6 @@ func (s *Server) Start() error {
 	}
 	listenFunc := func() (net.PacketConn, error) {
 		pktConn, err := internet.ListenSystemPacket(context.Background(), &net.UDPAddr{IP: s.src.Address.IP(), Port: int(s.src.Port)}, s.streamSettings.SocketSettings)
-<<<<<<< HEAD
->>>>>>> upstream/main
-		if err != nil {
-			return nil, err
-		}
-<<<<<<< HEAD
-
-		for i, b := range mb {
-			rawBytes := b.Bytes()
-			// Only transport messages (type 4) use 3 reserved bytes after the type octet.
-			if b.Len() > 3 && rawBytes[0] == 4 {
-				rawBytes[1] = 0
-				rawBytes[2] = 0
-				rawBytes[3] = 0
-			}
-
-			// Refresh reply path each packet — wireguard-go copies endpoints and may
-			// keep a stale conn pointer after the udpWorker session is replaced.
-			s.bindServer.trackConn(clientAddr, conn)
-
-			select {
-			case s.bindServer.readQueue <- &netReadInfo{
-				buff:     b,
-				endpoint: nep,
-			}:
-			case <-s.bindServer.closedCh:
-				nep.conn = nil
-				buf.ReleaseMulti(mb[i:])
-				return errors.New("bind closed")
-=======
-		if s.streamSettings.UdpmaskManager != nil {
-			newConn, err := s.streamSettings.UdpmaskManager.WrapPacketConnServer(pktConn)
-			if err != nil {
-				pktConn.Close()
-				return nil, errors.New("mask err").Base(err)
-=======
 		if err != nil {
 			return nil, err
 		}
@@ -460,17 +275,6 @@ func (s *Server) Start() error {
 				PacketConn:   pktConn,
 				ReadCounter:  s.uplinkCounter,
 				WriteCounter: s.downlinkCounter,
->>>>>>> upstream/main
-			}
-			pktConn = newConn
-		}
-<<<<<<< HEAD
-		if s.uplinkCounter != nil || s.downlinkCounter != nil {
-			pktConn = &PacketCounterConnection{
-				PacketConn:   pktConn,
-				ReadCounter:  s.uplinkCounter,
-				WriteCounter: s.downlinkCounter,
->>>>>>> upstream/main
 			}
 		}
 		return pktConn, nil
@@ -478,13 +282,6 @@ func (s *Server) Start() error {
 	bind := &bind{
 		listenFunc: listenFunc,
 	}
-=======
-		return pktConn, nil
-	}
-	bind := &bind{
-		listenFunc: listenFunc,
-	}
->>>>>>> upstream/main
 	logger := &device.Logger{
 		Verbosef: func(format string, args ...any) {
 			log.Record(&log.GeneralMessage{
@@ -529,53 +326,6 @@ func (s *Server) Start() error {
 	return nil
 }
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-func (s *Server) forwardConnection(dest net.Destination, conn net.Conn) {
-	s.infoMu.RLock()
-	info := s.info
-	s.infoMu.RUnlock()
-
-	if info.dispatcher == nil {
-		errors.LogError(info.ctx, "unexpected: dispatcher == nil")
-		_ = conn.Close()
-		return
-	}
-
-	defer conn.Close()
-
-	ctx, cancel := context.WithCancel(core.ToBackgroundDetachedContext(info.ctx))
-	defer cancel()
-
-	ctx = c.ContextWithID(ctx, session.NewID())
-	inbound := session.Inbound{}
-	if info.inboundTag != nil {
-		inbound = *info.inboundTag
-	}
-	inbound.Name = "wireguard"
-	inbound.CanSpliceCopy = 3
-	inbound.Source = net.DestinationFromAddr(conn.RemoteAddr())
-	if addrPort, err := netip.ParseAddrPort(conn.RemoteAddr().String()); err == nil {
-		if !addrPort.Addr().IsUnspecified() {
-			if v, ok := s.peersByIP.Load(addrPort.Addr()); ok {
-				inbound.User = v.(*protocol.MemoryUser)
-			}
-		}
-	}
-	if inbound.User == nil {
-		s.peersByIP.Range(func(key, value any) bool {
-			peerIP := key.(netip.Addr)
-			inbound.User = value.(*protocol.MemoryUser)
-			if inbound.Source.Address == net.AnyIP {
-				inbound.Source = net.TCPDestination(net.IPAddress(peerIP.AsSlice()), net.Port(0))
-			}
-			return false
-		})
-	}
-	ctx = session.ContextWithInbound(ctx, &inbound)
-	content := new(session.Content)
-	ctx = session.ContextWithContent(ctx, content)
-=======
 func (s *Server) HandleConnection(conn net.Conn, dest net.Destination) {
 	defer conn.Close()
 	ctx, cancel := context.WithCancel(s.ctx)
@@ -618,27 +368,6 @@ func (s *Server) HandleConnection(conn net.Conn, dest net.Destination) {
 	ctx = session.ContextWithContent(ctx, &session.Content{
 		SniffingRequest: s.sniffingRequest,
 	})
->>>>>>> upstream/main
-=======
-func (s *Server) HandleConnection(conn net.Conn, dest net.Destination) {
-	defer conn.Close()
-	ctx, cancel := context.WithCancel(s.ctx)
-	defer cancel()
-	ctx = c.ContextWithID(ctx, session.NewID())
-
-	source := net.DestinationFromAddr(conn.RemoteAddr())
-	inbound := session.Inbound{
-		Name:          "wireguard",
-		Tag:           s.tag,
-		CanSpliceCopy: 3,
-		Source:        source,
-	}
-
-	ctx = session.ContextWithInbound(ctx, &inbound)
-	ctx = session.ContextWithContent(ctx, &session.Content{
-		SniffingRequest: s.sniffingRequest,
-	})
->>>>>>> upstream/main
 	ctx = session.SubContextFromMuxInbound(ctx)
 
 	ctx = log.ContextWithAccessMessage(ctx, &log.AccessMessage{
@@ -649,106 +378,6 @@ func (s *Server) HandleConnection(conn net.Conn, dest net.Destination) {
 	})
 	errors.LogInfo(ctx, "processing from ", source, " to ", dest)
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-	plcy := s.policyManager.ForLevel(0)
-	ctx = policy.ContextWithBufferPolicy(ctx, plcy.Buffer)
-
-	var reader buf.Reader
-	var writer buf.Writer
-	if dest.Network == net.Network_TCP {
-		reader = &buf.TimeoutWrapperReader{Reader: buf.NewReader(conn)}
-		writer = buf.NewWriter(conn)
-	} else {
-		if r, ok := conn.(buf.Reader); ok {
-			reader = r
-		} else {
-			reader = buf.NewPacketReader(conn)
-		}
-		writer = buf.NewWriter(conn)
-	}
-
-	if err := info.dispatcher.DispatchLink(ctx, dest, &transport.Link{
-		Reader: reader,
-		Writer: writer,
-	}); err != nil {
-		errors.LogInfoInner(ctx, err, "dispatch failed")
-	}
-}
-
-// AddUser implements proxy.UserManager.
-func (s *Server) AddUser(_ context.Context, u *protocol.MemoryUser) error {
-	account, ok := u.Account.(*MemoryAccount)
-	if !ok {
-		return errors.New("not a WireGuard account")
-	}
-	if err := s.tun.IpcSet(buildPeerIPC(account)); err != nil {
-		return err
-	}
-	email := u.Email
-	if email == "" {
-		email = account.PublicKey
-	}
-	if _, loaded := s.peers.LoadOrStore(email, u); loaded {
-		return errors.New("peer ", email, " already exists")
-	}
-	s.peerCount.Add(1)
-	for _, cidr := range account.AllowedIPs {
-		if addr, err := parseFirstAddr(cidr); err == nil {
-			s.peersByIP.Store(addr, u)
-		}
-	}
-	return nil
-}
-
-// RemoveUser implements proxy.UserManager.
-func (s *Server) RemoveUser(_ context.Context, email string) error {
-	v, ok := s.peers.LoadAndDelete(email)
-	if !ok {
-		return errors.New("peer ", email, " not found")
-	}
-	s.peerCount.Add(-1)
-	mu := v.(*protocol.MemoryUser)
-	account := mu.Account.(*MemoryAccount)
-	for _, cidr := range account.AllowedIPs {
-		if addr, err := parseFirstAddr(cidr); err == nil {
-			s.peersByIP.Delete(addr)
-		}
-	}
-	return s.tun.IpcSet(buildRemovePeerIPC(account.PublicKey))
-}
-
-// GetUser implements proxy.UserManager.
-func (s *Server) GetUser(_ context.Context, email string) *protocol.MemoryUser {
-	v, ok := s.peers.Load(email)
-	if !ok {
-		return nil
-	}
-	return v.(*protocol.MemoryUser)
-}
-
-// GetUsers implements proxy.UserManager.
-func (s *Server) GetUsers(_ context.Context) []*protocol.MemoryUser {
-	var out []*protocol.MemoryUser
-	s.peers.Range(func(_, v any) bool {
-		out = append(out, v.(*protocol.MemoryUser))
-		return true
-	})
-	return out
-}
-
-// GetUsersCount implements proxy.UserManager.
-func (s *Server) GetUsersCount(_ context.Context) int64 {
-	return s.peerCount.Load()
-}
-
-func parseFirstAddr(cidr string) (netip.Addr, error) {
-	prefix, err := netip.ParsePrefix(cidr)
-	if err != nil {
-		return netip.ParseAddr(cidr)
-	}
-	return prefix.Addr(), nil
-=======
 	link := &transport.Link{
 		Reader: &buf.TimeoutWrapperReader{Reader: buf.NewReader(conn)},
 		Writer: buf.NewWriter(conn),
@@ -756,16 +385,6 @@ func parseFirstAddr(cidr string) (netip.Addr, error) {
 	if err := s.dispatcher.DispatchLink(ctx, dest, link); err != nil {
 		errors.LogError(ctx, errors.New("connection closed").Base(err))
 	}
->>>>>>> upstream/main
-=======
-	link := &transport.Link{
-		Reader: &buf.TimeoutWrapperReader{Reader: buf.NewReader(conn)},
-		Writer: buf.NewWriter(conn),
-	}
-	if err := s.dispatcher.DispatchLink(ctx, dest, link); err != nil {
-		errors.LogError(ctx, errors.New("connection closed").Base(err))
-	}
->>>>>>> upstream/main
 }
 
 func ParseKey(str string) (*[32]byte, error) {
