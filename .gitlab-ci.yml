@@ -29,7 +29,7 @@ sync_with_upstream:
     # would find no pipeline definition on main and silently stop firing
     - git checkout origin/main -- .gitlab-ci.yml
     - git add .gitlab-ci.yml
-    - git diff --cached --quiet || git commit -m "chore: restore .gitlab-ci.yml after upstream sync"
+    - 'git diff --cached --quiet || git commit -m "chore: restore .gitlab-ci.yml after upstream sync"'
     - git push --force origin main
   only:
     - schedules
